@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -42,6 +41,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.local.entity.ClientEntity
 import com.example.data.local.entity.DealEntity
@@ -55,21 +60,48 @@ import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.PropertiesScreen
 import com.example.ui.viewmodel.EstateViewModel
 
+object EstateRoutes {
+  const val ROUTE_OVERVIEW = "overview"
+  const val ROUTE_PROPERTIES = "properties"
+  const val ROUTE_CLIENTS = "clients"
+  const val ROUTE_DEALS = "deals"
+}
+
 private enum class EstateDestination(
+  val route: String,
   val labelRes: Int,
   val selectedIcon: ImageVector,
   val unselectedIcon: ImageVector,
   val testTag: String,
 ) {
-  OVERVIEW(R.string.nav_overview, Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_overview"),
-  PROPERTIES(
-    R.string.nav_properties,
-    Icons.Filled.Apartment,
-    Icons.Outlined.Apartment,
-    "nav_properties",
+  OVERVIEW(
+    route = EstateRoutes.ROUTE_OVERVIEW,
+    labelRes = R.string.nav_overview,
+    selectedIcon = Icons.Filled.Dashboard,
+    unselectedIcon = Icons.Outlined.Dashboard,
+    testTag = "nav_overview",
   ),
-  CLIENTS(R.string.nav_clients, Icons.Filled.People, Icons.Outlined.People, "nav_clients"),
-  DEALS(R.string.nav_deals, Icons.Filled.Handshake, Icons.Outlined.Handshake, "nav_deals"),
+  PROPERTIES(
+    route = EstateRoutes.ROUTE_PROPERTIES,
+    labelRes = R.string.nav_properties,
+    selectedIcon = Icons.Filled.Apartment,
+    unselectedIcon = Icons.Outlined.Apartment,
+    testTag = "nav_properties",
+  ),
+  CLIENTS(
+    route = EstateRoutes.ROUTE_CLIENTS,
+    labelRes = R.string.nav_clients,
+    selectedIcon = Icons.Filled.People,
+    unselectedIcon = Icons.Outlined.People,
+    testTag = "nav_clients",
+  ),
+  DEALS(
+    route = EstateRoutes.ROUTE_DEALS,
+    labelRes = R.string.nav_deals,
+    selectedIcon = Icons.Filled.Handshake,
+    unselectedIcon = Icons.Outlined.Handshake,
+    testTag = "nav_deals",
+  ),
 }
 
 private sealed interface ActiveEditor {
@@ -86,8 +118,15 @@ private sealed interface DeleteTarget {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EstateProApp(viewModel: EstateViewModel) {
-  var selectedTab by rememberSaveable { mutableStateOf(EstateDestination.OVERVIEW) }
+fun EstateProApp(
+  viewModel: EstateViewModel,
+  navController: NavHostController = rememberNavController(),
+) {
+  val backStackEntry by navController.currentBackStackEntryAsState()
+  val currentRoute = backStackEntry?.destination?.route ?: EstateRoutes.ROUTE_OVERVIEW
+  val currentDestination =
+    EstateDestination.entries.firstOrNull { it.route == currentRoute } ?: EstateDestination.OVERVIEW
+
   var activeEditor by remember { mutableStateOf<ActiveEditor?>(null) }
   var deleteTarget by remember { mutableStateOf<DeleteTarget?>(null) }
 
@@ -105,6 +144,16 @@ fun EstateProApp(viewModel: EstateViewModel) {
   val dealSearch by viewModel.dealSearchQuery.collectAsStateWithLifecycle()
   val selectedDealStage by viewModel.selectedDealStage.collectAsStateWithLifecycle()
 
+  val navigateToTab: (String) -> Unit = { route ->
+    navController.navigate(route) {
+      popUpTo(navController.graph.findStartDestination().id) {
+        saveState = true
+      }
+      launchSingleTop = true
+      restoreState = true
+    }
+  }
+
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useNavigationRail = maxWidth >= 600.dp
 
@@ -114,13 +163,14 @@ fun EstateProApp(viewModel: EstateViewModel) {
           containerColor = MaterialTheme.colorScheme.surface,
         ) {
           EstateDestination.entries.forEach { destination ->
-            val selected = selectedTab == destination
+            val selected = currentDestination == destination
             NavigationRailItem(
               selected = selected,
-              onClick = { selectedTab = destination },
+              onClick = { navigateToTab(destination.route) },
               icon = {
                 Icon(
-                  imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                  imageVector =
+                    if (selected) destination.selectedIcon else destination.unselectedIcon,
                   contentDescription = stringResource(destination.labelRes),
                 )
               },
@@ -138,7 +188,7 @@ fun EstateProApp(viewModel: EstateViewModel) {
           TopAppBar(
             title = {
               Text(
-                text = when (selectedTab) {
+                text = when (currentDestination) {
                   EstateDestination.OVERVIEW -> stringResource(R.string.app_name)
                   EstateDestination.PROPERTIES -> stringResource(R.string.nav_properties)
                   EstateDestination.CLIENTS -> stringResource(R.string.nav_clients)
@@ -160,10 +210,10 @@ fun EstateProApp(viewModel: EstateViewModel) {
               windowInsets = WindowInsets.navigationBars,
             ) {
               EstateDestination.entries.forEach { destination ->
-                val selected = selectedTab == destination
+                val selected = currentDestination == destination
                 NavigationBarItem(
                   selected = selected,
-                  onClick = { selectedTab = destination },
+                  onClick = { navigateToTab(destination.route) },
                   icon = {
                     Icon(
                       imageVector =
@@ -179,10 +229,10 @@ fun EstateProApp(viewModel: EstateViewModel) {
           }
         },
         floatingActionButton = {
-          if (selectedTab != EstateDestination.OVERVIEW) {
+          if (currentDestination != EstateDestination.OVERVIEW) {
             FloatingActionButton(
               onClick = {
-                activeEditor = when (selectedTab) {
+                activeEditor = when (currentDestination) {
                   EstateDestination.PROPERTIES -> ActiveEditor.Property(null)
                   EstateDestination.CLIENTS -> ActiveEditor.Client(null)
                   EstateDestination.DEALS -> ActiveEditor.Deal(null)
@@ -201,9 +251,14 @@ fun EstateProApp(viewModel: EstateViewModel) {
           }
         },
       ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (selectedTab) {
-          EstateDestination.OVERVIEW ->
+        NavHost(
+          navController = navController,
+          startDestination = EstateRoutes.ROUTE_OVERVIEW,
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding),
+        ) {
+          composable(route = EstateRoutes.ROUTE_OVERVIEW) {
             OverviewScreen(
               metrics = metrics,
               recentProperties = allProperties,
@@ -211,16 +266,16 @@ fun EstateProApp(viewModel: EstateViewModel) {
               onAddProperty = { activeEditor = ActiveEditor.Property(null) },
               onAddClient = { activeEditor = ActiveEditor.Client(null) },
               onAddDeal = { activeEditor = ActiveEditor.Deal(null) },
-              onNavigateProperties = { selectedTab = EstateDestination.PROPERTIES },
-              onNavigateDeals = { selectedTab = EstateDestination.DEALS },
+              onNavigateProperties = { navigateToTab(EstateRoutes.ROUTE_PROPERTIES) },
+              onNavigateDeals = { navigateToTab(EstateRoutes.ROUTE_DEALS) },
               onEditProperty = { activeEditor = ActiveEditor.Property(it) },
               onDeleteProperty = { deleteTarget = DeleteTarget.Property(it) },
               onEditDeal = { activeEditor = ActiveEditor.Deal(it) },
               onDeleteDeal = { deleteTarget = DeleteTarget.Deal(it) },
-              modifier = contentModifier,
             )
+          }
 
-          EstateDestination.PROPERTIES ->
+          composable(route = EstateRoutes.ROUTE_PROPERTIES) {
             PropertiesScreen(
               properties = filteredProperties,
               searchQuery = propertySearch,
@@ -230,10 +285,10 @@ fun EstateProApp(viewModel: EstateViewModel) {
               onAddProperty = { activeEditor = ActiveEditor.Property(null) },
               onEditProperty = { activeEditor = ActiveEditor.Property(it) },
               onDeleteProperty = { deleteTarget = DeleteTarget.Property(it) },
-              modifier = contentModifier,
             )
+          }
 
-          EstateDestination.CLIENTS ->
+          composable(route = EstateRoutes.ROUTE_CLIENTS) {
             ClientsScreen(
               clients = filteredClients,
               searchQuery = clientSearch,
@@ -243,10 +298,10 @@ fun EstateProApp(viewModel: EstateViewModel) {
               onAddClient = { activeEditor = ActiveEditor.Client(null) },
               onEditClient = { activeEditor = ActiveEditor.Client(it) },
               onDeleteClient = { deleteTarget = DeleteTarget.Client(it) },
-              modifier = contentModifier,
             )
+          }
 
-          EstateDestination.DEALS ->
+          composable(route = EstateRoutes.ROUTE_DEALS) {
             DealsScreen(
               deals = filteredDeals,
               searchQuery = dealSearch,
@@ -256,8 +311,8 @@ fun EstateProApp(viewModel: EstateViewModel) {
               onAddDeal = { activeEditor = ActiveEditor.Deal(null) },
               onEditDeal = { activeEditor = ActiveEditor.Deal(it) },
               onDeleteDeal = { deleteTarget = DeleteTarget.Deal(it) },
-              modifier = contentModifier,
             )
+          }
         }
       }
     }

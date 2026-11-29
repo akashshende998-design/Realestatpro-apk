@@ -18,11 +18,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -387,7 +387,7 @@ private fun SectionHeader(
     ) {
       Text(text = actionLabel)
       Icon(
-        imageVector = Icons.Rounded.ArrowForward,
+        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescription = null,
         modifier = Modifier
           .padding(start = 4.dp)
