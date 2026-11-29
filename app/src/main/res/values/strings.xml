@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Estate Pro</string>
+    <string name="nav_overview">Overview</string>
+    <string name="nav_properties">Properties</string>
+    <string name="nav_clients">Clients</string>
+    <string name="nav_deals">Deals</string>
+    <string name="portfolio_summary">Portfolio Ledger</string>
+    <string name="active_pipeline">Active Pipeline</string>
+    <string name="closed_revenue">Closed Won</string>
+    <string name="total_assets">Listed Value</string>
+    <string name="empty_properties_title">No properties saved yet</string>
+    <string name="empty_properties_subtitle">Add your first residential, commercial, or rental listing to persist it locally.</string>
+    <string name="empty_clients_title">No clients in directory</string>
+    <string name="empty_clients_subtitle">Save buyers, sellers, landlords, or investors to track budgets and link deals.</string>
+    <string name="empty_deals_title">No active deals</string>
+    <string name="empty_deals_subtitle">Create a deal and link it to any saved property and client in your Room database.</string>
+</resources>
